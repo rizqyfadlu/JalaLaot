@@ -1462,34 +1462,43 @@ export async function ceoResetUserPin(targetEmail: string): Promise<boolean> {
   }
 }
 
-/** [FOUNDER / CEO ONLY] Sapu Bersih: Normalkan semua zona ke Aman & Hapus Siaran Darurat */
-export async function ceoResetAllZonesAndBroadcast() {
+/** [FOUNDER / CEO ONLY] Normalkan seluruh 6 zona perairan ke status AMAN */
+export async function ceoNormalizeAllZones() {
   if (!isCeo(state.user)) return;
   const allSafe: Record<string, ZoneStatus> = {};
   ZONES.forEach((z) => {
     allSafe[z.id] = "aman";
   });
 
-  set({
-    adatDay: false,
-    zoneStatus: allSafe,
-    broadcastMsg: null,
-    broadcastAt: null,
-  });
+  set({ zoneStatus: allSafe });
 
   try {
     await supabase.from("jalalaot_settings").upsert({
       id: "global",
-      adat_day: false,
       zone_status: allSafe,
+      updated_at: new Date().toISOString(),
+    });
+    toast("FOUNDER: Seluruh zona perairan dinormalkan ke AMAN.");
+  } catch {
+    toast("Gagal menyinkronkan status zona ke server.");
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Cabut / hapus siaran darurat aktif */
+export async function ceoClearBroadcast() {
+  if (!isCeo(state.user)) return;
+
+  set({ broadcastMsg: null, broadcastAt: null });
+
+  try {
+    await supabase.from("jalalaot_settings").upsert({
+      id: "global",
       broadcast_msg: null,
       broadcast_at: null,
       updated_at: new Date().toISOString(),
     });
-    toast(
-      "EKSEKUTIF FOUNDER: Seluruh zona dinormalkan ke AMAN & siaran darurat dicabut.",
-    );
+    toast("FOUNDER: Siaran darurat aktif berhasil dicabut.");
   } catch {
-    toast("Gagal menyinkronkan reset global ke server.");
+    toast("Gagal mencabut siaran darurat di server.");
   }
 }

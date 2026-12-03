@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { Shell } from "../shared/jala/Shell";
 import {
-  ceoResetAllZonesAndBroadcast,
+  ceoClearBroadcast,
+  ceoNormalizeAllZones,
   ceoResetUserPin,
   ceoSetUserRole,
   fetchAllUsersForCeo,
@@ -196,7 +197,6 @@ export default function PanelCeoFounder({
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Header Eksekutif Founder */}
             <div className="flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-r from-ocean-deep via-[#143757] to-[#1E4E79] p-6 text-white sm:flex-row sm:items-center">
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-xs font-extrabold text-amber-950">
@@ -219,7 +219,6 @@ export default function PanelCeoFounder({
               </button>
             </div>
 
-            {/* Ringkasan Statistik Sistem */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="rounded-2xl border border-line bg-white p-5">
                 <p className="text-xs font-semibold text-muted">
@@ -247,7 +246,6 @@ export default function PanelCeoFounder({
               </div>
             </div>
 
-            {/* 1. Manajemen Pengguna & Otoritas Admin */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
@@ -263,11 +261,17 @@ export default function PanelCeoFounder({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => ceoResetAllZonesAndBroadcast()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-3.5 py-2 text-xs font-bold text-white hover:bg-coral-dark"
+                    onClick={() => ceoNormalizeAllZones()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-ocean-deep px-3.5 py-2 text-xs font-bold text-white hover:bg-ocean"
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Normalkan Semua Zona
-                    &amp; Cabut Siaran
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => ceoClearBroadcast()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-3.5 py-2 text-xs font-bold text-white hover:bg-coral-dark"
+                  >
+                    Cabut Siaran
                   </button>
                   <button
                     type="button"
@@ -408,7 +412,6 @@ export default function PanelCeoFounder({
               </div>
             </div>
 
-            {/* 2. Ubah PIN Terenkripsi Founder / CEO */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <div className="flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-amber-600" />
