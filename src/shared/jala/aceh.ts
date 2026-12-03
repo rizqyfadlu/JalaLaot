@@ -194,6 +194,12 @@ export function pickupAllowed(regencyName: string) {
 }
 
 export type ZoneStatus = "aman" | "waspada" | "bahaya";
+export type WppCode = "WPP-571" | "WPP-572" | "WPP-PD";
+export type FishingZoneBand =
+  | "0–2 mil (Pesisir & Muara)"
+  | "2–12 mil (Perairan Pantai)"
+  | ">12 mil (Laut Lepas / ZEE)"
+  | "Perairan Darat (Danau)";
 
 export type HourlyForecast = {
   isoTime: string;
@@ -248,8 +254,14 @@ export type MarineTelemetry = {
 export type Zone = {
   id: string;
   name: string;
+  shortLabel: string;
   area: string;
   lhok: string;
+  wpp: WppCode;
+  wppLabel: string;
+  zoneBand: FishingZoneBand;
+  fleetAdvice: string;
+  fishingGrounds: string;
   emergencyPhone: string;
   fish: string[];
   wave: string;
@@ -352,8 +364,16 @@ export const ZONES: Zone[] = [
   {
     id: "lampulo",
     name: "Perairan Lampulo",
+    shortLabel: "Lampulo",
     area: "Banda Aceh",
     lhok: "Panglima Laot Lhok Lampulo",
+    wpp: "WPP-571",
+    wppLabel: "WPP-NRI 571 (Selat Malaka & Laut Andaman)",
+    zoneBand: "2–12 mil (Perairan Pantai)",
+    fleetAdvice:
+      "Kapal motor sedang (one-day fishing), pancing ulur & jaring insang.",
+    fishingGrounds:
+      "Muara Krueng Aceh, Perairan Lampulo & alur utara Banda Aceh.",
     emergencyPhone: "0811-6800-1101",
     fish: ["Tongkol", "Tuna Sirip Kuning", "Cakalang"],
     wave: "0,5 – 1,0 m",
@@ -366,48 +386,64 @@ export const ZONES: Zone[] = [
     seaTemp: "29,2°C",
     currentSpeed: "0,6 knot",
     vesselAdvice:
-      "Aman untuk semua armada (Perahu Tradisional < 5 GT hingga Kapal Motor).",
+      "Aman untuk perahu pesisir hingga kapal motor sedang; kembali sebelum magrib sesuai kesepakatan lhok.",
     status: "aman",
     note: "Permukaan laut landai. Kapal wajib kembali sebelum magrib sesuai kesepakatan lhok.",
     telemetry: { ...DEFAULT_TELEMETRY },
     hourly: buildFallbackHourly(0.7, 9),
     daily5: buildFallbackDaily(),
     tomorrow: { ...DEFAULT_TOMORROW },
-    x: 66,
-    y: 44,
+    x: 88,
+    y: 66,
   },
   {
-    id: "ulee-lheue",
-    name: "Perairan Ulee Lheue",
-    area: "Banda Aceh",
-    lhok: "Panglima Laot Lhok Ulee Lheue",
+    id: "pulo-aceh",
+    name: "Perairan Pulo Aceh",
+    shortLabel: "Pulo Aceh",
+    area: "Aceh Besar (Pulo Nasi & Breueh)",
+    lhok: "Panglima Laot Lhok Pulo Aceh",
+    wpp: "WPP-572",
+    wppLabel: "WPP-NRI 572 (Samudra Hindia Barat Sumatra)",
+    zoneBand: ">12 mil (Laut Lepas / ZEE)",
+    fleetAdvice:
+      "Kapal pelagis besar & perahu bermotor berpengalaman arus selat.",
+    fishingGrounds:
+      "Sekitar Pulo Nasi, Pulo Breueh & pertemuan arus selat–samudra.",
     emergencyPhone: "0811-6800-1102",
-    fish: ["Kakap Merah", "Kerapu", "Bawal Hitam"],
-    wave: "0,5 – 1,1 m",
-    waveHeightNum: 0.85,
-    weather: "Cerah",
-    weatherCode: 0,
-    wind: "8–12 knot",
-    windKnotNum: 10,
-    windDirection: "Barat",
+    fish: ["Layang", "Tongkol", "Tuna", "Cakalang"],
+    wave: "0,7 – 1,2 m",
+    waveHeightNum: 0.95,
+    weather: "Cerah berawan",
+    weatherCode: 2,
+    wind: "9–13 knot",
+    windKnotNum: 11,
+    windDirection: "Barat Daya",
     seaTemp: "29,0°C",
-    currentSpeed: "0,8 knot",
+    currentSpeed: "0,9 knot",
     vesselAdvice:
-      "Aman melaut. Waspada arus alur pelayaran penyeberangan Sabang.",
+      "Titik temu arus Samudra Hindia dan Selat Malaka; favorit pelagis layang, tongkol, tuna & cakalang.",
     status: "aman",
-    note: "Dilarang memakai pukat harimau dan bahan peledak di seluruh wilayah lhok.",
-    telemetry: { ...DEFAULT_TELEMETRY, windDeg: 270 },
-    hourly: buildFallbackHourly(0.8, 10),
+    note: "Waspada pusaran arus di selat antarpulau saat pergantian pasang.",
+    telemetry: { ...DEFAULT_TELEMETRY, windDeg: 225 },
+    hourly: buildFallbackHourly(0.9, 11),
     daily5: buildFallbackDaily(),
     tomorrow: { ...DEFAULT_TOMORROW },
-    x: 38,
-    y: 56,
+    x: 42,
+    y: 64,
   },
   {
     id: "lhoknga",
     name: "Perairan Lhoknga",
+    shortLabel: "Lhoknga",
     area: "Aceh Besar",
     lhok: "Panglima Laot Lhok Lhoknga",
+    wpp: "WPP-572",
+    wppLabel: "WPP-NRI 572 (Samudra Hindia Barat Sumatra)",
+    zoneBand: "0–2 mil (Pesisir & Muara)",
+    fleetAdvice:
+      "Perahu tradisional & motor tempel pesisir; pantau alun sore hari.",
+    fishingGrounds:
+      "Pesisir Lhoknga, Ujong Pancu & perairan karang Aceh Besar.",
     emergencyPhone: "0811-6800-1103",
     fish: ["Tuna", "Lemuru", "Layang"],
     wave: "0,7 – 1,1 m",
@@ -420,21 +456,28 @@ export const ZONES: Zone[] = [
     seaTemp: "28,6°C",
     currentSpeed: "0,9 knot",
     vesselAdvice:
-      "Pantau alun gelombang dari Samudra Hindia sebelum berangkat.",
+      "Pantau alun gelombang Samudra Hindia sebelum berangkat melaut.",
     status: "aman",
     note: "Alun gelombang Samudra Hindia dapat berubah pada sore hari.",
     telemetry: { ...DEFAULT_TELEMETRY, windDeg: 225 },
     hourly: buildFallbackHourly(0.9, 11),
     daily5: buildFallbackDaily(),
     tomorrow: { ...DEFAULT_TOMORROW },
-    x: 30,
-    y: 82,
+    x: 44,
+    y: 98,
   },
   {
     id: "sabang",
     name: "Sabang / Pulau Weh",
+    shortLabel: "Sabang",
     area: "Kota Sabang",
     lhok: "Panglima Laot Lhok Sabang",
+    wpp: "WPP-571",
+    wppLabel: "WPP-NRI 571 (Selat Malaka & Laut Andaman)",
+    zoneBand: ">12 mil (Laut Lepas / ZEE)",
+    fleetAdvice:
+      "Kapal motor & armada pelagis besar; hindari zona konservasi inti.",
+    fishingGrounds: "Perairan Sabang, Ujung Bau & alur utara Pulau Weh.",
     emergencyPhone: "0811-6800-1104",
     fish: ["Kerapu", "Cakalang", "Tuna"],
     wave: "0,6 – 1,1 m",
@@ -453,43 +496,23 @@ export const ZONES: Zone[] = [
     hourly: buildFallbackHourly(0.8, 11),
     daily5: buildFallbackDaily(),
     tomorrow: { ...DEFAULT_TOMORROW },
-    x: 80,
-    y: 18,
+    x: 102,
+    y: 28,
   },
   {
-    id: "meulaboh",
-    name: "Perairan Meulaboh",
-    area: "Aceh Barat",
-    lhok: "Panglima Laot Lhok Meulaboh",
-    emergencyPhone: "0811-6800-1105",
-    fish: ["Tongkol", "Udang Windu", "Cumi-cumi"],
-    wave: "0,8 – 1,2 m",
-    waveHeightNum: 1.0,
-    weather: "Cerah berawan",
-    weatherCode: 2,
-    wind: "10–14 knot",
-    windKnotNum: 12,
-    windDirection: "Barat Daya",
-    seaTemp: "28,5°C",
-    currentSpeed: "1,0 knot",
-    vesselAdvice:
-      "Pantau kondisi gelombang Samudra Hindia sebelum lepas jangkar.",
-    status: "aman",
-    note: "Selalu ikuti arahan Panglima Laot Lhok Meulaboh.",
-    telemetry: { ...DEFAULT_TELEMETRY, windDeg: 225 },
-    hourly: buildFallbackHourly(1.0, 12),
-    daily5: buildFallbackDaily(),
-    tomorrow: { ...DEFAULT_TOMORROW },
-    x: 118,
-    y: 222,
-  },
-  {
-    id: "malaka",
-    name: "Selat Malaka / Lhokseumawe",
+    id: "lhokseumawe-pusong",
+    name: "Perairan Pusong, Lhokseumawe",
+    shortLabel: "Lhokseumawe",
     area: "Lhokseumawe & Aceh Utara",
     lhok: "Panglima Laot Lhok Lhokseumawe",
+    wpp: "WPP-571",
+    wppLabel: "WPP-NRI 571 (Selat Malaka & Laut Andaman)",
+    zoneBand: "2–12 mil (Perairan Pantai)",
+    fleetAdvice:
+      "Kapal motor sedang (jaring insang, pukat cincin kecil & rumpon).",
+    fishingGrounds: "Perairan Pusong, Seunuddon & gugusan rumpon Selat Malaka.",
     emergencyPhone: "0811-6800-1106",
-    fish: ["Udang", "Cumi-cumi", "Kembung", "Tenggiri"],
+    fish: ["Tongkol", "Kembung", "Layang", "Udang"],
     wave: "0,4 – 0,9 m",
     waveHeightNum: 0.65,
     weather: "Cerah berawan",
@@ -500,15 +523,226 @@ export const ZONES: Zone[] = [
     seaTemp: "29,5°C",
     currentSpeed: "0,5 knot",
     vesselAdvice:
-      "Aman melaut. Nyalakan lampu suar kapal saat melintasi jalur kapal niaga.",
+      "Kaya ikan pelagis kecil di Selat Malaka; banyak nelayan memancing di sekitar rumpon Pusong & Seunuddon.",
     status: "aman",
-    note: "Perairan Selat Malaka tenang. Jaga jarak aman dari alur pelayaran internasional.",
+    note: "Jaga jarak aman dari alur pelayaran kapal niaga di Selat Malaka.",
     telemetry: { ...DEFAULT_TELEMETRY, windDeg: 45 },
     hourly: buildFallbackHourly(0.6, 8),
     daily5: buildFallbackDaily(),
     tomorrow: { ...DEFAULT_TOMORROW },
-    x: 272,
-    y: 84,
+    x: 278,
+    y: 112,
+  },
+  {
+    id: "idi-rayeuk",
+    name: "Perairan Idi Rayeuk",
+    shortLabel: "Idi Rayeuk",
+    area: "Aceh Timur",
+    lhok: "Panglima Laot Lhok Idi Rayeuk",
+    wpp: "WPP-571",
+    wppLabel: "WPP-NRI 571 (Selat Malaka & Laut Andaman)",
+    zoneBand: "0–2 mil (Pesisir & Muara)",
+    fleetAdvice:
+      "Perahu pesisir & kapal motor pantai timur (bubu, jaring & pukat).",
+    fishingGrounds:
+      "Pesisir Idi Rayeuk, muara/kuala & perairan dangkal Aceh Timur.",
+    emergencyPhone: "0811-6800-1107",
+    fish: ["Bawal", "Tenggiri", "Udang", "Ikan Demersal"],
+    wave: "0,4 – 0,8 m",
+    waveHeightNum: 0.6,
+    weather: "Cerah berawan",
+    weatherCode: 1,
+    wind: "6–10 knot",
+    windKnotNum: 8,
+    windDirection: "Timur Laut",
+    seaTemp: "29,4°C",
+    currentSpeed: "0,5 knot",
+    vesselAdvice:
+      "Sentra tangkapan pantai timur untuk bawal, tenggiri, udang & ikan demersal.",
+    status: "aman",
+    note: "Perhatikan kedangkalan alur muara saat air surut rendah.",
+    telemetry: { ...DEFAULT_TELEMETRY, windDeg: 45 },
+    hourly: buildFallbackHourly(0.6, 8),
+    daily5: buildFallbackDaily(),
+    tomorrow: { ...DEFAULT_TOMORROW },
+    x: 326,
+    y: 152,
+  },
+  {
+    id: "kuala-langsa",
+    name: "Kuala Langsa",
+    shortLabel: "Langsa",
+    area: "Kota Langsa",
+    lhok: "Panglima Laot Lhok Kuala Langsa",
+    wpp: "WPP-571",
+    wppLabel: "WPP-NRI 571 (Selat Malaka & Laut Andaman)",
+    zoneBand: "0–2 mil (Pesisir & Muara)",
+    fleetAdvice:
+      "Perahu tradisional & kapal motor kecil pesisir/muara Selat Malaka.",
+    fishingGrounds:
+      "Alur Kuala Langsa, kawasan mangrove & perairan pantai timur.",
+    emergencyPhone: "0811-6800-1111",
+    fish: ["Udang", "Rajungan", "Bawal", "Ikan Demersal"],
+    wave: "0,3 – 0,7 m",
+    waveHeightNum: 0.5,
+    weather: "Cerah berawan",
+    weatherCode: 1,
+    wind: "5–9 knot",
+    windKnotNum: 7,
+    windDirection: "Timur Laut",
+    seaTemp: "29,4°C",
+    currentSpeed: "0,4 knot",
+    vesselAdvice:
+      "Perairan relatif terlindungi di pantai timur; cocok untuk udang, rajungan & ikan dasar.",
+    status: "aman",
+    note: "Jaga kelestarian ekosistem bakau & muara sekitar Kuala Langsa.",
+    telemetry: { ...DEFAULT_TELEMETRY, windDeg: 45 },
+    hourly: buildFallbackHourly(0.5, 7),
+    daily5: buildFallbackDaily(),
+    tomorrow: { ...DEFAULT_TOMORROW },
+    x: 356,
+    y: 184,
+  },
+  {
+    id: "meulaboh",
+    name: "Perairan Meulaboh",
+    shortLabel: "Meulaboh",
+    area: "Aceh Barat (Ujong Kareung)",
+    lhok: "Panglima Laot Lhok Meulaboh",
+    wpp: "WPP-572",
+    wppLabel: "WPP-NRI 572 (Samudra Hindia Barat Sumatra)",
+    zoneBand: "2–12 mil (Perairan Pantai)",
+    fleetAdvice:
+      "Kapal motor sedang; pantau swell Samudra Hindia sebelum berangkat.",
+    fishingGrounds: "Perairan Meulaboh, Ujong Kareung & pesisir barat Aceh.",
+    emergencyPhone: "0811-6800-1105",
+    fish: ["Kerapu", "Tongkol", "Udang Windu", "Cumi-cumi"],
+    wave: "0,8 – 1,2 m",
+    waveHeightNum: 1.0,
+    weather: "Cerah berawan",
+    weatherCode: 2,
+    wind: "10–14 knot",
+    windKnotNum: 12,
+    windDirection: "Barat Daya",
+    seaTemp: "28,5°C",
+    currentSpeed: "1,0 knot",
+    vesselAdvice:
+      "Lokasi utama ikan karang & pelagis pesisir barat; pantau gelombang Samudra Hindia.",
+    status: "aman",
+    note: "Selalu ikuti arahan Panglima Laot Lhok Meulaboh.",
+    telemetry: { ...DEFAULT_TELEMETRY, windDeg: 225 },
+    hourly: buildFallbackHourly(1.0, 12),
+    daily5: buildFallbackDaily(),
+    tomorrow: { ...DEFAULT_TOMORROW },
+    x: 162,
+    y: 236,
+  },
+  {
+    id: "aceh-selatan",
+    name: "Pulau Dua, Aceh Selatan",
+    shortLabel: "Aceh Selatan",
+    area: "Aceh Selatan",
+    lhok: "Panglima Laot Lhok Tapaktuan",
+    wpp: "WPP-572",
+    wppLabel: "WPP-NRI 572 (Samudra Hindia Barat Sumatra)",
+    zoneBand: ">12 mil (Laut Lepas / ZEE)",
+    fleetAdvice:
+      "Kapal motor sedang–besar (>30 GT untuk lepas); cek prakiraan swell barat.",
+    fishingGrounds:
+      "Perairan Pulau Dua, Tapaktuan & lepas pantai selatan Aceh.",
+    emergencyPhone: "0811-6800-1108",
+    fish: ["Tuna Sirip Kuning", "Cakalang", "Kerapu", "Ikan Karang"],
+    wave: "0,9 – 1,4 m",
+    waveHeightNum: 1.15,
+    weather: "Cerah berawan",
+    weatherCode: 2,
+    wind: "10–15 knot",
+    windKnotNum: 12,
+    windDirection: "Barat Daya",
+    seaTemp: "28,7°C",
+    currentSpeed: "0,9 knot",
+    vesselAdvice:
+      "Perairan selatan dengan potensi ikan karang & pelagis besar; perahu kecil waspada alun.",
+    status: "aman",
+    note: "Utamakan keselamatan awak kapal saat melintasi perairan terbuka selatan.",
+    telemetry: { ...DEFAULT_TELEMETRY, windDeg: 225 },
+    hourly: buildFallbackHourly(1.1, 12),
+    daily5: buildFallbackDaily(),
+    tomorrow: { ...DEFAULT_TOMORROW },
+    x: 256,
+    y: 336,
+  },
+  {
+    id: "simeulue",
+    name: "Kepulauan Simeulue",
+    shortLabel: "Simeulue",
+    area: "Kabupaten Simeulue",
+    lhok: "Panglima Laot Lhok Sinabang",
+    wpp: "WPP-572",
+    wppLabel: "WPP-NRI 572 (Samudra Hindia Barat Sumatra)",
+    zoneBand: ">12 mil (Laut Lepas / ZEE)",
+    fleetAdvice:
+      "Armada tangkap kepulauan & kapal pelagis besar; pantau swell Samudra Hindia.",
+    fishingGrounds: "Sinabang, Teluk Dalam, Pulau Mincau & perairan Simeulue.",
+    emergencyPhone: "0811-6800-1109",
+    fish: ["Lobster", "Kerapu", "Tuna", "Cakalang"],
+    wave: "1,0 – 1,5 m",
+    waveHeightNum: 1.2,
+    weather: "Cerah berawan",
+    weatherCode: 2,
+    wind: "10–15 knot",
+    windKnotNum: 13,
+    windDirection: "Barat Daya",
+    seaTemp: "28,9°C",
+    currentSpeed: "1,0 knot",
+    vesselAdvice:
+      "Berbatasan langsung dengan Samudra Hindia; lumbung lobster, kerapu & tuna.",
+    status: "aman",
+    note: "Perhatikan perubahan cuaca cepat di sisi barat kepulauan Simeulue.",
+    telemetry: { ...DEFAULT_TELEMETRY, windDeg: 225 },
+    hourly: buildFallbackHourly(1.1, 13),
+    daily5: buildFallbackDaily(),
+    tomorrow: { ...DEFAULT_TOMORROW },
+    x: 112,
+    y: 382,
+  },
+  {
+    id: "danau-laut-tawar",
+    name: "Danau Laut Tawar",
+    shortLabel: "Laut Tawar",
+    area: "Aceh Tengah (Takengon)",
+    lhok: "Kelompok Nelayan Perairan Darat Lut Tawar",
+    wpp: "WPP-PD",
+    wppLabel: "WPP-PD (Perairan Darat / Danau)",
+    zoneBand: "Perairan Darat (Danau)",
+    fleetAdvice: "Sampan / perahu dayung & motor tempel kecil skala danau.",
+    fishingGrounds: "Danau Laut Tawar (Lut Tawar, Bebesen & Kebayakan).",
+    emergencyPhone: "0811-6800-1110",
+    fish: ["Ikan Depik", "Nila", "Mas", "Pora-pora"],
+    wave: "0,1 – 0,3 m",
+    waveHeightNum: 0.2,
+    weather: "Cerah berawan",
+    weatherCode: 1,
+    wind: "4–8 knot",
+    windKnotNum: 6,
+    windDirection: "Timur",
+    seaTemp: "21,5°C",
+    currentSpeed: "0,2 knot",
+    vesselAdvice:
+      "Perairan tawar dataran tinggi; waspada angin kencang dan kabut di tengah danau.",
+    status: "aman",
+    note: "Perairan darat skala kecil; jaga kelestarian stok ikan endemik danau.",
+    telemetry: {
+      ...DEFAULT_TELEMETRY,
+      airTemp: 22,
+      feelsLike: 22,
+      windDeg: 90,
+    },
+    hourly: buildFallbackHourly(0.2, 6),
+    daily5: buildFallbackDaily(),
+    tomorrow: { ...DEFAULT_TOMORROW },
+    x: 244,
+    y: 234,
   },
 ];
 
@@ -521,11 +755,16 @@ export const ZONE_STATUS_LABEL: Record<ZoneStatus | "pantang", string> = {
 
 export const ZONE_COORDS: Record<string, { lat: number; lon: number }> = {
   lampulo: { lat: 5.59, lon: 95.32 },
-  "ulee-lheue": { lat: 5.56, lon: 95.28 },
+  "pulo-aceh": { lat: 5.74, lon: 95.08 },
   lhoknga: { lat: 5.46, lon: 95.22 },
   sabang: { lat: 5.9, lon: 95.32 },
+  "lhokseumawe-pusong": { lat: 5.19, lon: 97.14 },
+  "idi-rayeuk": { lat: 4.94, lon: 97.77 },
+  "kuala-langsa": { lat: 4.53, lon: 98.02 },
   meulaboh: { lat: 4.12, lon: 96.11 },
-  malaka: { lat: 5.2, lon: 97.15 },
+  "aceh-selatan": { lat: 3.25, lon: 97.17 },
+  simeulue: { lat: 2.55, lon: 96.22 },
+  "danau-laut-tawar": { lat: 4.62, lon: 96.91 },
 };
 
 export function interpretWeather(code: number): string {
@@ -565,8 +804,11 @@ function classifyMarine(
   windKn: number,
   wCode: number,
 ): ZoneStatus {
-  if (waveM >= 2.0 || windKn >= 22 || wCode >= 95) return "bahaya";
-  if (waveM >= 1.25 || windKn >= 15 || wCode >= 61) return "waspada";
+  if (waveM >= 2.0 || windKn >= 22) return "bahaya";
+  if (wCode >= 95 && (waveM >= 1.5 || windKn >= 18)) return "bahaya";
+  if (waveM >= 1.25 || windKn >= 15 || wCode >= 61 || wCode >= 95) {
+    return "waspada";
+  }
   return "aman";
 }
 
@@ -580,22 +822,29 @@ export async function syncLiveMarineWeather(): Promise<
       const c = ZONE_COORDS[z.id];
       if (!c) return;
       try {
+        const isFreshwater = z.wpp === "WPP-PD";
         const [marineRes, weatherRes] = await Promise.all([
-          fetch(
-            `https://marine-api.open-meteo.com/v1/marine?latitude=${c.lat}&longitude=${c.lon}&current=wave_height,sea_surface_temperature,ocean_current_velocity&hourly=wave_height&forecast_days=5&timezone=Asia%2FJakarta`,
-          ),
+          isFreshwater
+            ? Promise.resolve(null)
+            : fetch(
+                `https://marine-api.open-meteo.com/v1/marine?latitude=${c.lat}&longitude=${c.lon}&current=wave_height,sea_surface_temperature,ocean_current_velocity&hourly=wave_height&forecast_days=5&timezone=Asia%2FJakarta`,
+              ),
           fetch(
             `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,uv_index&hourly=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&wind_speed_unit=kn&forecast_days=5&timezone=Asia%2FJakarta`,
           ),
         ]);
-        const marine = await marineRes.json();
+        const marine = marineRes ? await marineRes.json() : null;
         const weather = await weatherRes.json();
 
-        const waveM: number = marine?.current?.wave_height ?? z.waveHeightNum;
-        const seaTemp: number =
-          marine?.current?.sea_surface_temperature ?? 29.0;
-        const currentVel: number =
-          marine?.current?.ocean_current_velocity ?? 0.4;
+        const waveM: number = isFreshwater
+          ? 0.2
+          : (marine?.current?.wave_height ?? z.waveHeightNum);
+        const seaTemp: number = isFreshwater
+          ? 21.5
+          : (marine?.current?.sea_surface_temperature ?? 29.0);
+        const currentVel: number = isFreshwater
+          ? 0.1
+          : (marine?.current?.ocean_current_velocity ?? 0.4);
         const windKn: number = Math.round(
           weather?.current?.wind_speed_10m ?? z.windKnotNum,
         );
@@ -623,7 +872,9 @@ export async function syncLiveMarineWeather(): Promise<
           weather?.daily?.sunset?.[0] ?? "2026-01-01T18:24";
 
         z.waveHeightNum = +waveM.toFixed(2);
-        z.wave = `${Math.max(0.2, +(waveM - 0.15).toFixed(1))} – ${(waveM + 0.25).toFixed(1)} m`;
+        z.wave = isFreshwater
+          ? "0,1 – 0,3 m"
+          : `${Math.max(0.2, +(waveM - 0.15).toFixed(1))} – ${(waveM + 0.25).toFixed(1)} m`;
         z.windKnotNum = windKn;
         z.wind = `${Math.max(2, windKn - 2)}–${windKn + 2} knot`;
         z.windDirection = degToCompass(windDeg);
@@ -655,8 +906,9 @@ export async function syncLiveMarineWeather(): Promise<
           z.vesselAdvice =
             "Waspada — Perahu kecil < 5 GT disarankan menunda keberangkatan ke laut lepas.";
         } else {
-          z.vesselAdvice =
-            "Aman melaut untuk seluruh ukuran kapal nelayan. Tetap pantau perubahan cuaca.";
+          z.vesselAdvice = isFreshwater
+            ? "Aman untuk perahu danau. Tetap waspada angin & kabut permukaan air."
+            : "Aman melaut untuk seluruh ukuran kapal nelayan. Tetap pantau perubahan cuaca.";
         }
 
         const hTimes: string[] = weather?.hourly?.time ?? [];
@@ -665,7 +917,6 @@ export async function syncLiveMarineWeather(): Promise<
         const hWinds: number[] = weather?.hourly?.wind_speed_10m ?? [];
         const hCodes: number[] = weather?.hourly?.weather_code ?? [];
 
-        // Cari jam sekarang di WIB (Asia/Jakarta)
         const wibDate = new Date(Date.now() + 7 * 60 * 60 * 1000);
         const wibHourPrefix = wibDate.toISOString().slice(0, 13);
         const todayIsoDate = wibDate.toISOString().slice(0, 10);
@@ -673,7 +924,6 @@ export async function syncLiveMarineWeather(): Promise<
         let startIdx = hTimes.findIndex((t) => t.startsWith(wibHourPrefix));
         if (startIdx < 0) startIdx = 0;
 
-        // 1. Prakiraan 24 Jam ke depan mulai dari "Sekarang" per 1 jam penuh
         const next24: HourlyForecast[] = [];
         for (let offset = 0; offset < 24; offset++) {
           const idx = startIdx + offset;
@@ -684,15 +934,21 @@ export async function syncLiveMarineWeather(): Promise<
           const isNextDay = datePart !== todayIsoDate;
           const [, mm, dd] = datePart.split("-");
 
-          const wv = +(hWaves[idx] ?? waveM).toFixed(1);
-          const wn = Math.round(hWinds[idx] ?? windKn);
-          const cd = hCodes[idx] ?? wCode;
-          const tp = Math.round(hTemps[idx] ?? airTemp);
+          const isNowSlot = offset === 0;
+          const wv = isFreshwater
+            ? 0.2
+            : isNowSlot
+              ? +waveM.toFixed(1)
+              : +(hWaves[idx] ?? waveM).toFixed(1);
+          const wn = isNowSlot ? windKn : Math.round(hWinds[idx] ?? windKn);
+          const cd = isNowSlot ? wCode : (hCodes[idx] ?? wCode);
+          const tp = isNowSlot ? airTemp : Math.round(hTemps[idx] ?? airTemp);
+          const slotStatus = isNowSlot ? st : classifyMarine(wv, wn, cd);
 
           next24.push({
             isoTime: iso,
-            time: offset === 0 ? "Sekarang" : hhmm,
-            isNow: offset === 0,
+            time: isNowSlot ? "Sekarang" : hhmm,
+            isNow: isNowSlot,
             isNextDay,
             dayTag:
               hhmm === "00:00" ? `${Number(dd)}/${Number(mm)}` : undefined,
@@ -701,12 +957,11 @@ export async function syncLiveMarineWeather(): Promise<
             windKn: wn,
             weatherCode: cd,
             weather: interpretWeather(cd),
-            status: classifyMarine(wv, wn, cd),
+            status: slotStatus,
           });
         }
         if (next24.length > 0) z.hourly = next24;
 
-        // 2. Ramalan 5 Hari ke Depan
         const dDates: string[] = weather?.daily?.time ?? [];
         const dCodes: number[] = weather?.daily?.weather_code ?? [];
         const dMaxT: number[] = weather?.daily?.temperature_2m_max ?? [];
@@ -718,8 +973,9 @@ export async function syncLiveMarineWeather(): Promise<
               .map((t, i) => (t.startsWith(dIso) ? i : -1))
               .filter((i) => i !== -1);
 
-            const dayWaves =
-              dayIndices.length > 0
+            const dayWaves = isFreshwater
+              ? [0.2]
+              : dayIndices.length > 0
                 ? dayIndices.map((i) => hWaves[i] ?? waveM)
                 : [waveM];
             const dayWinds =
@@ -759,7 +1015,6 @@ export async function syncLiveMarineWeather(): Promise<
           });
         }
 
-        // 3. Prakiraan Cuaca Besok Lengkap Per 1 Jam (00:00 - 23:00 WIB)
         const tomorrowDateObj = new Date(Date.now() + 31 * 60 * 60 * 1000);
         const tomorrowIsoDate = tomorrowDateObj.toISOString().slice(0, 10);
         const tmrLabel = tomorrowDateObj.toLocaleDateString("id-ID", {
@@ -773,7 +1028,9 @@ export async function syncLiveMarineWeather(): Promise<
           .filter((idx) => idx !== -1);
 
         if (tmrIndices.length > 0) {
-          const tWaves = tmrIndices.map((i) => hWaves[i] ?? waveM);
+          const tWaves = isFreshwater
+            ? tmrIndices.map(() => 0.2)
+            : tmrIndices.map((i) => hWaves[i] ?? waveM);
           const tWinds = tmrIndices.map((i) => hWinds[i] ?? windKn);
           const tCodes = tmrIndices.map((i) => hCodes[i] ?? wCode);
 
@@ -786,7 +1043,7 @@ export async function syncLiveMarineWeather(): Promise<
 
           const tmrHourly: HourlyForecast[] = tmrIndices.map((idx) => {
             const iso = hTimes[idx];
-            const wv = +(hWaves[idx] ?? waveM).toFixed(1);
+            const wv = isFreshwater ? 0.2 : +(hWaves[idx] ?? waveM).toFixed(1);
             const wn = Math.round(hWinds[idx] ?? windKn);
             const cd = hCodes[idx] ?? wCode;
             const tp = Math.round(hTemps[idx] ?? airTemp);

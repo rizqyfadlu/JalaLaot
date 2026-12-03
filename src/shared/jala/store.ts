@@ -23,6 +23,32 @@ export function isCeo(u: User | null) {
   return !!u && CEO_EMAILS.includes(u.email.trim().toLowerCase());
 }
 
+let marineSyncTimer: number | null = null;
+
+export function startMarineAutoSync(intervalMs = 60_000) {
+  if (typeof window === "undefined") return;
+  if (marineSyncTimer !== null) return;
+
+  const runSync = async () => {
+    const autoStatuses = await syncLiveMarineWeather();
+    if (Object.keys(autoStatuses).length > 0) {
+      set({
+        zoneStatus: {
+          ...state.zoneStatus,
+          ...autoStatuses,
+        },
+      });
+    }
+  };
+
+  void runSync();
+  marineSyncTimer = window.setInterval(() => {
+    if (document.visibilityState === "visible") {
+      void runSync();
+    }
+  }, intervalMs);
+}
+
 export function getUserRoleBadge(u: User | null): {
   label: string;
   kind: "ceo" | "admin" | "member";
@@ -96,7 +122,7 @@ export const DEMO_USER: User = {
 };
 
 export const ADMIN_USER: User = {
-  name: "Rizqy Fadlu Ramadhanu",
+  name: "Rizqy Fadlu",
   email: ADMIN_EMAILS[1],
   phone: "0811 6800 2024",
   regency: "Banda Aceh",
@@ -447,7 +473,6 @@ async function syncAdatSettingsFromSupabase() {
         zoneStatus: { ...s.zoneStatus, ...nextZones },
       }));
 
-      // Jika ada siaran darurat baru dari Admin, bunyikan alarm & notifikasi di semua HP!
       if (
         showBroadcast &&
         rawBroadcastAt &&
@@ -588,6 +613,7 @@ if (typeof window !== "undefined") {
     },
   );
 
+  startMarineAutoSync(30 * 60 * 1000); // tiap 30 menit (1.800.000 ms)
   syncMarketplaceFromSupabase();
 
   // Polling sinkronisasi status Hari Pantang, Maklumat, Zona & Siaran Darurat setiap 10 detik
@@ -672,8 +698,6 @@ export function toast(msg: string) {
   toastTimer = setTimeout(() => set({ toast: null }), 8000);
 }
 
-const CEO_EMAIL = "fadluramadhanu@gmail.com";
-
 /** Verifikasi PIN Pribadi Admin dari Supabase (Khusus CEO terenkripsi hash) */
 export async function verifyAdminPin(
   email: string | undefined,
@@ -693,7 +717,6 @@ export async function verifyAdminPin(
 
       if (data?.admin_pin) {
         const stored: string = data.admin_pin;
-        // Jika tersimpan sebagai hash (khusus CEO), cocokkan hasil hash-nya
         const isMatch = stored.startsWith("hash:")
           ? stored === `hash:${hash(cleanPin)}`
           : stored === cleanPin;
