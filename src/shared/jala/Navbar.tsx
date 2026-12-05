@@ -4,9 +4,11 @@ import {
   Bell,
   BellRing,
   ChevronDown,
+  Compass,
   Crown,
   LogOut,
   MapPin,
+  MoonStar,
   Search,
   ShieldCheck,
 } from "lucide-react";
@@ -27,9 +29,11 @@ import { Logo } from "./Logo";
 type Props = {
   view: View;
   onNavigate?: (view: View) => void;
+  onOpenToolkit?: () => void;
+  onOpenTide?: () => void;
 };
 
-export function Navbar({ view, onNavigate }: Props) {
+export function Navbar({ view, onNavigate, onOpenToolkit, onOpenTide }: Props) {
   const s = useJala();
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -65,7 +69,6 @@ export function Navbar({ view, onNavigate }: Props) {
           <Logo />
         </button>
 
-        {/* Pencarian Wilayah Perairan / TPI dengan Saran Otomatis */}
         <div
           ref={searchRef}
           className="relative order-last w-full min-w-0 md:order-none md:flex-1"
@@ -135,7 +138,6 @@ export function Navbar({ view, onNavigate }: Props) {
         </div>
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          {/* Tombol Notifikasi Peringatan Dini Cuaca */}
           <button
             onClick={() => enableMarineAlerts()}
             className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors duration-150 sm:text-sm ${
@@ -179,7 +181,12 @@ export function Navbar({ view, onNavigate }: Props) {
           />
 
           {s.user ? (
-            <ProfileMenu view={view} onNavigate={onNavigate} />
+            <ProfileMenu
+              view={view}
+              onNavigate={onNavigate}
+              onOpenToolkit={onOpenToolkit}
+              onOpenTide={onOpenTide}
+            />
           ) : (
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
@@ -202,7 +209,7 @@ export function Navbar({ view, onNavigate }: Props) {
   );
 }
 
-function ProfileMenu({ view, onNavigate }: Props) {
+function ProfileMenu({ view, onNavigate, onOpenToolkit, onOpenTide }: Props) {
   const s = useJala();
   const user = s.user!;
   const role = getUserRoleBadge(user);
@@ -299,6 +306,22 @@ function ProfileMenu({ view, onNavigate }: Props) {
               </div>
             </div>
             <div className="my-1 h-px bg-line" />
+            <MenuItem
+              icon={<MoonStar className="h-4 w-4 text-ocean" />}
+              label="Pasang Surut & Fase Bulan"
+              onClick={() => {
+                setOpen(false);
+                onOpenTide?.();
+              }}
+            />
+            <MenuItem
+              icon={<Compass className="h-4 w-4 text-teal" />}
+              label="Cek Boat, BBM & SOS GPS"
+              onClick={() => {
+                setOpen(false);
+                onOpenToolkit?.();
+              }}
+            />
             <MenuItem
               active={view === "profile"}
               icon={<MapPin className="h-4 w-4" />}

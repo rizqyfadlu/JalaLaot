@@ -1,4 +1,4 @@
-import{R as e,ct as t,ot as n,t as r}from"./client-CW52nGGX.js";import{n as i}from"./panel-admin-DiCF7lYM.js";var a=`import React, { useState } from "react";
+import{Dt as e,Tt as t,Z as n,t as r}from"./client-q4hdZth2.js";import{n as i}from"./panel-admin-CuDxZ2Ka.js";var a=`import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Anchor,
@@ -10,8 +10,9 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { Shell } from "../shared/jala/Shell";
+import { NoAccess, Shell } from "../shared/jala/Shell";
 import {
+  isAdmin,
   saveAdatMaklumat,
   sendEmergencyBroadcast,
   setAdatDay,
@@ -39,6 +40,7 @@ export default function PanelAdminAdat({
 }: Props) {
   useControls({ adatDay, signedIn });
   const s = useJala();
+  const allowed = isAdmin(s.user);
 
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState("");
@@ -52,6 +54,23 @@ export default function PanelAdminAdat({
     "Hari Pantang Melaut ditetapkan oleh Majelis Panglima Laot Aceh.",
   );
   const [broadcastText, setBroadcastText] = useState("");
+
+  // Begitu sesi habis / logout otomatis, kunci ulang panel & lempar ke beranda
+  useEffect(() => {
+    if (!allowed) {
+      setUnlocked(false);
+      setPin("");
+      onNavigate?.("buyer");
+    }
+  }, [allowed, onNavigate]);
+
+  if (!allowed) {
+    return (
+      <Shell view="admin" onNavigate={onNavigate}>
+        <NoAccess onBack={() => onNavigate?.("buyer")} />
+      </Shell>
+    );
+  }
 
   const verifyPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,7 +181,6 @@ export default function PanelAdminAdat({
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Header Panel */}
             <div className="flex flex-col justify-between gap-4 rounded-2xl bg-ocean-deep p-6 text-white sm:flex-row sm:items-center">
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-teal-soft">
@@ -170,7 +188,7 @@ export default function PanelAdminAdat({
                   {s.user?.name ?? "Majelis Panglima Laot Aceh"}
                 </span>
                 <h1 className="mt-2 text-2xl font-extrabold">
-                  Panel Kendali Keselamatan & Hukom Adat Laot
+                  Panel Kendali Keselamatan &amp; Hukom Adat Laot
                 </h1>
                 <p className="mt-1 text-sm text-white/80">
                   Perubahan status di panel ini langsung tersinkronisasi ke
@@ -185,7 +203,6 @@ export default function PanelAdminAdat({
               </button>
             </div>
 
-            {/* 1. Sakelar Hari Pantang Melaut */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
@@ -237,7 +254,6 @@ export default function PanelAdminAdat({
               </form>
             </div>
 
-            {/* 2. Kontrol Status Peringatan 6 Zona Perairan */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <h2 className="text-base font-extrabold text-ink">
                 2. Override Status Peringatan Dini Per Wilayah Lhok
@@ -303,12 +319,11 @@ export default function PanelAdminAdat({
               </div>
             </div>
 
-            {/* 3. Siaran Peringatan Darurat */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <div className="flex items-center gap-2">
                 <Radio className="h-4 w-4 text-coral" />
                 <h2 className="text-base font-extrabold text-ink">
-                  3. Siaran Peringatan Darurat Radio & Aplikasi Nelayan
+                  3. Siaran Peringatan Darurat Radio &amp; Aplikasi Nelayan
                 </h2>
               </div>
               <form
@@ -330,7 +345,6 @@ export default function PanelAdminAdat({
               </form>
             </div>
 
-            {/* 4. Pengaturan PIN Pribadi Admin */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <div className="flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-ocean" />
@@ -370,4 +384,4 @@ export default function PanelAdminAdat({
     </Shell>
   );
 }
-`,o=t(n(),1),s=t(r(),1),c=e(),l=Object.assign({"./index.tsx":i}),u=Object.assign({"./index.tsx":a}),d=typeof window<`u`&&window.parent!==window;if(d){let e=Object.entries(u).map(([e,t])=>({path:e.slice(2),code:t}));JSON.stringify(e)!==void 0&&window.parent.postMessage({type:`mp:frames-bundle`,files:e},`*`)}function f(){m();let e=l[`./index.tsx`]?.default,t=p(h(window.location.pathname,`/frames/`));return e?(0,c.jsx)(e,{...t}):(0,c.jsx)(g,{})}function p(e){let[t,n]=(0,o.useState)({});return(0,o.useEffect)(()=>{let t=t=>{let r=t.data;r&&r.type===`mp:frame-props`&&(e===null||r.frameId===e)&&n(r.props&&typeof r.props==`object`?r.props:{})};return window.addEventListener(`message`,t),d&&window.parent.postMessage({type:`mp:frame-props-request`,frameId:e},`*`),()=>window.removeEventListener(`message`,t)},[e]),t}function m(){(0,o.useEffect)(()=>{if(!d)return;let e=``,t=()=>{let t=document.elementFromPoint(2,2),n=``;for(;t;){let e=getComputedStyle(t).backgroundColor;if(e&&e!==`transparent`&&!/rgba\(.*,\s*0\)$/.test(e)){n=e;break}t=t.parentElement}n||=`#ffffff`,n!==e&&(e=n,window.parent.postMessage({type:`mp:frames-background`,color:n},`*`))};t();let n=window.setInterval(t,1e3);return()=>window.clearInterval(n)},[])}function h(e,t){let n=e.lastIndexOf(t);if(n===-1)return null;let r=e.slice(n+t.length).split(`/`)[0];if(!r)return null;try{return decodeURIComponent(r)}catch{return r}}function g(){return(0,c.jsx)(`div`,{"data-mp-placeholder":!0,className:`min-h-full w-full bg-slate-50`})}var _=document.getElementById(`root`);_&&s.createRoot(_).render((0,c.jsx)(f,{}));
+`,o=e(t(),1),s=e(r(),1),c=n(),l=Object.assign({"./index.tsx":i}),u=Object.assign({"./index.tsx":a}),d=typeof window<`u`&&window.parent!==window;if(d){let e=Object.entries(u).map(([e,t])=>({path:e.slice(2),code:t}));JSON.stringify(e)!==void 0&&window.parent.postMessage({type:`mp:frames-bundle`,files:e},`*`)}function f(){m();let e=l[`./index.tsx`]?.default,t=p(h(window.location.pathname,`/frames/`));return e?(0,c.jsx)(e,{...t}):(0,c.jsx)(g,{})}function p(e){let[t,n]=(0,o.useState)({});return(0,o.useEffect)(()=>{let t=t=>{let r=t.data;r&&r.type===`mp:frame-props`&&(e===null||r.frameId===e)&&n(r.props&&typeof r.props==`object`?r.props:{})};return window.addEventListener(`message`,t),d&&window.parent.postMessage({type:`mp:frame-props-request`,frameId:e},`*`),()=>window.removeEventListener(`message`,t)},[e]),t}function m(){(0,o.useEffect)(()=>{if(!d)return;let e=``,t=()=>{let t=document.elementFromPoint(2,2),n=``;for(;t;){let e=getComputedStyle(t).backgroundColor;if(e&&e!==`transparent`&&!/rgba\(.*,\s*0\)$/.test(e)){n=e;break}t=t.parentElement}n||=`#ffffff`,n!==e&&(e=n,window.parent.postMessage({type:`mp:frames-background`,color:n},`*`))};t();let n=window.setInterval(t,1e3);return()=>window.clearInterval(n)},[])}function h(e,t){let n=e.lastIndexOf(t);if(n===-1)return null;let r=e.slice(n+t.length).split(`/`)[0];if(!r)return null;try{return decodeURIComponent(r)}catch{return r}}function g(){return(0,c.jsx)(`div`,{"data-mp-placeholder":!0,className:`min-h-full w-full bg-slate-50`})}var _=document.getElementById(`root`);_&&s.createRoot(_).render((0,c.jsx)(f,{}));

@@ -14,7 +14,7 @@ import { supabase } from "../../supabaseClient";
 /** Sakelar Fitur: false = Fokus penuh Cuaca & Keselamatan Nelayan; true = Aktifkan kembali E-Commerce */
 export const ENABLE_MARKETPLACE = false;
 
-// Tambahkan email pribadi CEO di sini kapan saja (cukup 1 email juga aman)
+// Tambahkan email pribadi CEO di sini kapan saja
 export const CEO_EMAILS = ["fadluramadhanu@gmail.com"];
 
 export const ADMIN_EMAILS = ["admin@jalalaot.id", ...CEO_EMAILS];
@@ -25,7 +25,7 @@ export function isCeo(u: User | null) {
 
 let marineSyncTimer: number | null = null;
 
-export function startMarineAutoSync(intervalMs = 60_000) {
+export function startMarineAutoSync(intervalMs = 30 * 60 * 1000) {
   if (typeof window === "undefined") return;
   if (marineSyncTimer !== null) return;
 
@@ -90,6 +90,13 @@ export type JalaState = {
   adatNote: string;
   broadcastMsg: string | null;
   broadcastAt: string | null;
+  scheduledBroadcastMsg: string | null;
+  scheduledBroadcastAt: string | null;
+  systemLocked: boolean;
+  autoFridayAdat: boolean;
+  waveWarnThreshold: number;
+  waveDangerThreshold: number;
+  pinnedNotice: string | null;
   selectedZoneId: string;
   alertsEnabled: boolean;
   user: User | null;
@@ -263,6 +270,13 @@ let state: JalaState = {
   adatNote: "Hari Pantang Melaut ditetapkan oleh Majelis Panglima Laot Aceh.",
   broadcastMsg: null,
   broadcastAt: null,
+  scheduledBroadcastMsg: null,
+  scheduledBroadcastAt: null,
+  systemLocked: false,
+  autoFridayAdat: false,
+  waveWarnThreshold: 1.25,
+  waveDangerThreshold: 2.0,
+  pinnedNotice: null,
   selectedZoneId: ZONES[0].id,
   alertsEnabled: load<boolean>(KEY_ALERTS, false),
   user: normalizeUser(load<Partial<User> | null>(KEY_SESSION, null)),
@@ -294,22 +308,90 @@ export function set(
   listeners.forEach((l) => l());
 }
 
-/* ── Sirine Maritim Volume Penuh + Getaran Ponsel + System Tray Notification ── */
+/** Pencatatan Audit Log Otoritas Panglima Laot & CEO ke Supabase */
+export async function recordAuthorityAudit(actionType: string, detail: string) {
+  try {
+    const actorEmail = state.user?.email ?? "system@jalalaot.id";
+    const actorName = state.user?.name ?? "Sistem Otomatis";
+    await supabase.from("jalalaot_audit_logs").insert({
+      actor_email: actorEmail,
+      actor_name: actorName,
+      action_type: actionType,
+      detail,
+    });
+  } catch {
+    /* abaikan jika offline */
+  }
+}
+
+/* ── Sirine Maritim Volume Penuh + Getaran Ponsel + Web Push / System Tray ── */
 
 let sharedAudioCtx: AudioContext | null = null;
+let hasUserInteracted = false;
 
 function getAudioContext(): AudioContext | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || !hasUserInteracted) return null;
   const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
   if (!AudioCtx) return null;
   if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
-  if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
+  if (sharedAudioCtx.state === "suspended") {
+    sharedAudioCtx.resume().catch(() => {});
+  }
   return sharedAudioCtx;
 }
 
-export function playMarineAlarm(urgent = false) {
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+async function registerBackgroundPushSubscription(
+  reg: ServiceWorkerRegistration,
+) {
+  const vapidPublicKey =
+    (import.meta as any)?.env?.VITE_VAPID_PUBLIC_KEY?.trim() || "";
+  if (!vapidPublicKey || !("pushManager" in reg)) return;
+
   try {
-    if (typeof window === "undefined") return;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as any,
+      });
+    }
+
+    const json = sub.toJSON();
+    const p256dh = json.keys?.p256dh;
+    const auth = json.keys?.auth;
+    if (!json.endpoint || !p256dh || !auth) return;
+
+    await supabase.from("jalalaot_push_subscriptions").upsert(
+      {
+        endpoint: json.endpoint,
+        p256dh,
+        auth,
+        user_email: state.user?.email ?? null,
+        regency: state.user?.regency ?? "Banda Aceh",
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "endpoint" },
+    );
+  } catch {
+    /* abaikan jika push subscription belum dikonfigurasi */
+  }
+}
+
+export function playMarineAlarm(urgent = false, forceUserGesture = false) {
+  try {
+    if (forceUserGesture) hasUserInteracted = true;
+    if (typeof window === "undefined" || !hasUserInteracted) return;
 
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(
@@ -346,7 +428,7 @@ export function playMarineAlarm(urgent = false) {
   }
 }
 
-async function showSystemBarNotification(title: string, body: string) {
+export async function showSystemBarNotification(title: string, body: string) {
   if (typeof window === "undefined" || !("Notification" in window)) return;
   if (Notification.permission !== "granted") return;
 
@@ -376,11 +458,18 @@ async function showSystemBarNotification(title: string, body: string) {
 }
 
 export async function enableMarineAlerts(): Promise<boolean> {
+  hasUserInteracted = true;
   getAudioContext();
-  playMarineAlarm(false);
+  playMarineAlarm(false, true);
 
+  let swReg: ServiceWorkerRegistration | null = null;
   if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    try {
+      swReg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+    } catch {
+      swReg = null;
+    }
   }
 
   if (typeof window === "undefined" || !("Notification" in window)) {
@@ -408,11 +497,14 @@ export async function enableMarineAlerts(): Promise<boolean> {
       : "Seluruh zona perairan Aceh saat ini terpantau aman melaut.";
 
   if (perm === "granted") {
+    if (swReg) {
+      await registerBackgroundPushSubscription(swReg);
+    }
     await showSystemBarNotification(
       "JalaLaot — Peringatan Dini Cuaca Laut",
       summaryText,
     );
-    toast("Notifikasi bar HP, sirine & getaran aktif!");
+    toast("Notifikasi latar belakang, sirine & getaran aktif!");
   } else {
     toast(
       "Izin notifikasi browser diblokir. Aktifkan di setelan ikon gembok URL.",
@@ -438,7 +530,19 @@ function triggerPushInfo(title: string, body: string) {
 
 let lastNotifiedBroadcastAt: string | null = null;
 
-/** Sinkronisasi Status Hari Pantang, Maklumat, Zona & Siaran Darurat Antar Device dari Supabase */
+/** Cek aturan otomatis Hari Pantang Jumat Pagi (00:00 - 13:30 WIB) */
+function isFridayMorningAdatWindow(): boolean {
+  const now = new Date();
+  // Konversi ke WIB (UTC+7)
+  const wibTime = new Date(
+    now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }),
+  );
+  const day = wibTime.getDay(); // 5 = Jumat
+  const minutes = wibTime.getHours() * 60 + wibTime.getMinutes();
+  return day === 5 && minutes >= 0 && minutes <= 13 * 60 + 30;
+}
+
+/** Sinkronisasi Status Hari Pantang, Maklumat, Zona, Siaran Darurat & Pengaturan CEO dari Supabase */
 async function syncAdatSettingsFromSupabase() {
   try {
     const { data } = await supabase
@@ -450,14 +554,37 @@ async function syncAdatSettingsFromSupabase() {
     if (data) {
       const wasAdat = state.adatDay;
       const prevZones = { ...state.zoneStatus };
-      const nextAdat = !!data.adat_day;
-      const nextNote =
-        data.adat_note ||
-        "Hari Pantang Melaut ditetapkan oleh Majelis Panglima Laot Aceh.";
+      const autoFriday = !!data.auto_friday_adat;
+      const fridayLockActive = autoFriday && isFridayMorningAdatWindow();
+      const nextAdat = !!data.adat_day || fridayLockActive;
+      const nextNote = fridayLockActive
+        ? "Pantang Melaut Otomatis Jumat Pagi (Hingga Selesai Shalat Jumat 13:30 WIB)."
+        : data.adat_note ||
+          "Hari Pantang Melaut ditetapkan oleh Majelis Panglima Laot Aceh.";
       const nextZones = (data.zone_status ?? {}) as Record<string, ZoneStatus>;
 
-      const rawBroadcast = data.broadcast_msg as string | null;
-      const rawBroadcastAt = data.broadcast_at as string | null;
+      let rawBroadcast = data.broadcast_msg as string | null;
+      let rawBroadcastAt = data.broadcast_at as string | null;
+      const schedMsg = (data.scheduled_broadcast_msg as string | null) ?? null;
+      const schedAt = (data.scheduled_broadcast_at as string | null) ?? null;
+      const sysLocked = !!data.system_locked;
+      const warnThr = Number(data.wave_warn_threshold ?? 1.25);
+      const dangerThr = Number(data.wave_danger_threshold ?? 2.0);
+      const pinned = (data.pinned_notice as string | null) ?? null;
+
+      if (schedMsg && schedAt && new Date(schedAt).getTime() <= Date.now()) {
+        rawBroadcast = schedMsg;
+        rawBroadcastAt = schedAt;
+        await supabase.from("jalalaot_settings").upsert({
+          id: "global",
+          broadcast_msg: schedMsg,
+          broadcast_at: schedAt,
+          scheduled_broadcast_msg: null,
+          scheduled_broadcast_at: null,
+          updated_at: new Date().toISOString(),
+        });
+      }
+
       const dismissedAt = load<string | null>(KEY_DISMISSED_BROADCAST, null);
 
       const showBroadcast =
@@ -470,6 +597,13 @@ async function syncAdatSettingsFromSupabase() {
         adatNote: nextNote,
         broadcastMsg: showBroadcast,
         broadcastAt: showBroadcast ? rawBroadcastAt : null,
+        scheduledBroadcastMsg: schedMsg,
+        scheduledBroadcastAt: schedAt,
+        systemLocked: sysLocked,
+        autoFridayAdat: autoFriday,
+        waveWarnThreshold: warnThr,
+        waveDangerThreshold: dangerThr,
+        pinnedNotice: pinned,
         zoneStatus: { ...s.zoneStatus, ...nextZones },
       }));
 
@@ -583,10 +717,22 @@ async function syncMarketplaceFromSupabase() {
 
 if (typeof window !== "undefined") {
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => {
+        if (
+          state.alertsEnabled &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          void registerBackgroundPushSubscription(reg);
+        }
+      })
+      .catch(() => {});
   }
 
   const unlockAudio = () => {
+    hasUserInteracted = true;
     getAudioContext();
     window.removeEventListener("pointerdown", unlockAudio);
   };
@@ -613,10 +759,9 @@ if (typeof window !== "undefined") {
     },
   );
 
-  startMarineAutoSync(30 * 60 * 1000); // tiap 30 menit (1.800.000 ms)
+  startMarineAutoSync(30 * 60 * 1000);
   syncMarketplaceFromSupabase();
 
-  // Polling sinkronisasi status Hari Pantang, Maklumat, Zona & Siaran Darurat setiap 10 detik
   setInterval(syncAdatSettingsFromSupabase, 10000);
 
   let idleTimer: ReturnType<typeof setTimeout>;
@@ -760,6 +905,10 @@ export async function updateMyAdminPin(
       .eq("email", cleanEmail);
 
     if (error) return { ok: false, error: error.message };
+    await recordAuthorityAudit(
+      "Ganti PIN Otoritas",
+      `${cleanEmail} memperbarui PIN keamanan.`,
+    );
     toast(
       isCeoUser
         ? "PIN Otoritas CEO berhasil diperbarui & terenkripsi!"
@@ -773,6 +922,10 @@ export async function updateMyAdminPin(
 
 /** Simpan Maklumat Adat ke Supabase agar langsung tampil di layar seluruh nelayan */
 export async function saveAdatMaklumat(note: string) {
+  if (state.systemLocked && !isCeo(state.user)) {
+    toast("Sistem sedang dikunci sementara oleh Founder / CEO.");
+    return;
+  }
   const clean = note.trim();
   if (!clean) return;
   set({ adatNote: clean });
@@ -784,6 +937,10 @@ export async function saveAdatMaklumat(note: string) {
       adat_note: clean,
       updated_at: new Date().toISOString(),
     });
+    await recordAuthorityAudit(
+      "Maklumat Adat",
+      `Mengubah maklumat adat: "${clean}"`,
+    );
     toast(`Maklumat Hukom Adat Laot tersimpan: "${clean}"`);
   } catch {
     toast("Gagal menyimpan maklumat ke server.");
@@ -792,6 +949,10 @@ export async function saveAdatMaklumat(note: string) {
 
 /** Kirim Siaran Darurat ke Supabase agar muncul & bunyi sirine di semua HP nelayan */
 export async function sendEmergencyBroadcast(message: string) {
+  if (state.systemLocked && !isCeo(state.user)) {
+    toast("Sistem sedang dikunci sementara oleh Founder / CEO.");
+    return;
+  }
   const clean = message.trim();
   if (!clean) return;
   const nowIso = new Date().toISOString();
@@ -808,6 +969,7 @@ export async function sendEmergencyBroadcast(message: string) {
       broadcast_at: nowIso,
       updated_at: nowIso,
     });
+    await recordAuthorityAudit("Siaran Darurat", clean);
     triggerPushWarning("Siaran Darurat Panglima Laot", clean);
   } catch {
     toast("Gagal mengirim siaran darurat ke server.");
@@ -816,6 +978,10 @@ export async function sendEmergencyBroadcast(message: string) {
 
 /** Simpan perubahan Hari Pantang Melaut ke Supabase agar langsung berubah di HP seluruh nelayan */
 export async function setAdatDay(on: boolean) {
+  if (state.systemLocked && !isCeo(state.user)) {
+    toast("Sistem sedang dikunci sementara oleh Founder / CEO.");
+    return;
+  }
   set((s) => ({
     adatDay: on,
     category: on && s.category === "fresh" ? "all" : s.category,
@@ -838,13 +1004,23 @@ export async function setAdatDay(on: boolean) {
       zone_status: state.zoneStatus,
       updated_at: new Date().toISOString(),
     });
+    await recordAuthorityAudit(
+      "Hari Pantang Melaut",
+      on
+        ? `Mengaktifkan Hari Pantang Melaut (${state.adatNote})`
+        : "Mencabut Hari Pantang Melaut (Laut dibuka kembali)",
+    );
   } catch {
     /* abaikan jika offline */
   }
 }
 
-/** Simpan perubahan status zona dari Admin ke Supabase agar sinkron antar device */
+/** Simpan perubahan status zona dari Admin/CEO ke Supabase agar sinkron antar device */
 export async function setZoneStatus(id: string, status: ZoneStatus) {
+  if (state.systemLocked && !isCeo(state.user)) {
+    toast("Sistem sedang dikunci sementara oleh Founder / CEO.");
+    return;
+  }
   const nextZones = { ...state.zoneStatus, [id]: status };
   set({ zoneStatus: nextZones });
 
@@ -876,6 +1052,10 @@ export async function setZoneStatus(id: string, status: ZoneStatus) {
       zone_status: nextZones,
       updated_at: new Date().toISOString(),
     });
+    await recordAuthorityAudit(
+      "Ubah Status Zona",
+      `${z?.name ?? id} diubah menjadi ${status.toUpperCase()}`,
+    );
   } catch {
     /* abaikan jika offline */
   }
@@ -981,8 +1161,15 @@ export async function login(
       .maybeSingle();
 
     if (!error && data) {
-      const isCeo = ADMIN_EMAILS.includes(key);
-      const validPass = isCeo
+      if (data.is_suspended) {
+        return {
+          error:
+            "Akun Anda sedang ditangguhkan sementara oleh Founder / CEO JalaLaot.",
+        };
+      }
+
+      const isCeoUser = ADMIN_EMAILS.includes(key);
+      const validPass = isCeoUser
         ? data.pass_hash === hash(password)
         : data.plain_password
           ? data.plain_password === password
@@ -1161,14 +1348,14 @@ export async function resetPasswordWithOtp(
     return { error: "Kode verifikasi tidak cocok. Cek kembali Gmail Anda." };
   }
 
-  const isCeo = ADMIN_EMAILS.includes(cleanEmail);
+  const isCeoUser = ADMIN_EMAILS.includes(cleanEmail);
   const newHash = hash(newPassword);
 
   const { error } = await supabase
     .from("jalalaot_users")
     .update({
       pass_hash: newHash,
-      plain_password: isCeo ? "•••••••• (Terenkripsi)" : newPassword,
+      plain_password: isCeoUser ? "•••••••• (Terenkripsi)" : newPassword,
     })
     .eq("email", cleanEmail);
 
@@ -1203,14 +1390,14 @@ export async function register(
       };
     }
 
-    const isCeo = ADMIN_EMAILS.includes(key);
+    const isCeoUser = ADMIN_EMAILS.includes(key);
 
     const { error: insertErr } = await supabase.from("jalalaot_users").insert({
       email: key,
       name: clean.name,
       pass_hash: passHash,
-      plain_password: isCeo ? "•••••••• (Terenkripsi)" : password,
-      role: isCeo ? "CEO / Admin Adat" : "member",
+      plain_password: isCeoUser ? "•••••••• (Terenkripsi)" : password,
+      role: isCeoUser ? "CEO / Admin Adat" : "member",
       phone: clean.phone,
       regency: clean.regency,
       district: clean.district,
@@ -1410,6 +1597,16 @@ export type AdminUserRow = {
   regency: string;
   role: string;
   admin_pin: string | null;
+  is_suspended?: boolean;
+};
+
+export type AuditLogRow = {
+  id: string;
+  actor_email: string;
+  actor_name: string;
+  action_type: string;
+  detail: string;
+  created_at: string;
 };
 
 /** [FOUNDER / CEO ONLY] Ambil daftar seluruh pengguna dari Supabase */
@@ -1418,13 +1615,224 @@ export async function fetchAllUsersForCeo(): Promise<AdminUserRow[]> {
   try {
     const { data, error } = await supabase
       .from("jalalaot_users")
-      .select("email, name, phone, regency, role, admin_pin")
+      .select("email, name, phone, regency, role, admin_pin, is_suspended")
       .order("name", { ascending: true });
 
     if (error || !data) return [];
     return data as AdminUserRow[];
   } catch {
     return [];
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Ambil 40 riwayat aktivitas otoritas terakhir */
+export async function fetchAuditLogsForCeo(): Promise<AuditLogRow[]> {
+  if (!isCeo(state.user)) return [];
+  try {
+    const { data, error } = await supabase
+      .from("jalalaot_audit_logs")
+      .select("id, actor_email, actor_name, action_type, detail, created_at")
+      .order("created_at", { ascending: false })
+      .limit(40);
+
+    if (error || !data) return [];
+    return data as AuditLogRow[];
+  } catch {
+    return [];
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Bersihkan log audit lama (> 30 hari) */
+export async function ceoPurgeOldAuditLogs(): Promise<boolean> {
+  if (!isCeo(state.user)) return false;
+  const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  try {
+    await supabase
+      .from("jalalaot_audit_logs")
+      .delete()
+      .lt("created_at", cutoff);
+    await recordAuthorityAudit(
+      "Pembersihan Database",
+      "CEO membersihkan riwayat audit log yang lebih dari 30 hari.",
+    );
+    toast("Log audit lama (> 30 hari) berhasil dibersihkan.");
+    return true;
+  } catch {
+    toast("Gagal membersihkan log lama.");
+    return false;
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Jadwalkan Broadcast Otomatis ke Seluruh Nelayan */
+export async function ceoScheduleBroadcast(
+  message: string,
+  scheduledAtIso: string,
+): Promise<boolean> {
+  if (!isCeo(state.user)) return false;
+  const clean = message.trim();
+  if (!clean) return false;
+
+  set({
+    scheduledBroadcastMsg: clean,
+    scheduledBroadcastAt: scheduledAtIso,
+  });
+
+  try {
+    await supabase.from("jalalaot_settings").upsert({
+      id: "global",
+      scheduled_broadcast_msg: clean,
+      scheduled_broadcast_at: scheduledAtIso,
+      updated_at: new Date().toISOString(),
+    });
+    await recordAuthorityAudit(
+      "Jadwalkan Broadcast CEO",
+      `"${clean}" untuk ${new Date(scheduledAtIso).toLocaleString("id-ID")} WIB`,
+    );
+    toast("Broadcast terjadwal berhasil disimpan!");
+    return true;
+  } catch {
+    toast("Gagal menyimpan jadwal broadcast ke server.");
+    return false;
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Batalkan Broadcast Terjadwal */
+export async function ceoCancelScheduledBroadcast() {
+  if (!isCeo(state.user)) return;
+  set({ scheduledBroadcastMsg: null, scheduledBroadcastAt: null });
+  try {
+    await supabase.from("jalalaot_settings").upsert({
+      id: "global",
+      scheduled_broadcast_msg: null,
+      scheduled_broadcast_at: null,
+      updated_at: new Date().toISOString(),
+    });
+    await recordAuthorityAudit(
+      "Batalkan Jadwal Broadcast",
+      "CEO membatalkan siaran terjadwal.",
+    );
+    toast("Jadwal broadcast dibatalkan.");
+  } catch {
+    /* abaikan */
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Kunci / Buka Kunci Panel Admin Daerah secara Global */
+export async function ceoToggleSystemLock(locked: boolean) {
+  if (!isCeo(state.user)) return;
+  set({ systemLocked: locked });
+  try {
+    await supabase.from("jalalaot_settings").upsert({
+      id: "global",
+      system_locked: locked,
+      updated_at: new Date().toISOString(),
+    });
+    await recordAuthorityAudit(
+      "Override Global Sistem",
+      locked
+        ? "CEO MENGUNCI perubahan status dari admin daerah."
+        : "CEO MEMBUKA KEMBALI akses perubahan admin daerah.",
+    );
+    toast(
+      locked
+        ? "MODE KUNCI AKTIF: Admin daerah tidak dapat mengubah status sementara."
+        : "Mode kunci dicabut: Admin daerah dapat beroperasi normal.",
+    );
+  } catch {
+    toast("Gagal mengubah status kunci sistem.");
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Aktif/Nonaktifkan Aturan Otomatis Pantang Melaut Jumat Pagi */
+export async function ceoToggleAutoFridayAdat(enabled: boolean) {
+  if (!isCeo(state.user)) return;
+  set({ autoFridayAdat: enabled });
+  try {
+    await supabase.from("jalalaot_settings").upsert({
+      id: "global",
+      auto_friday_adat: enabled,
+      updated_at: new Date().toISOString(),
+    });
+    await recordAuthorityAudit(
+      "Aturan Adat Otomatis",
+      enabled
+        ? "CEO mengaktifkan Pantang Melaut Otomatis setiap Jumat Pagi (00:00–13:30 WIB)."
+        : "CEO menonaktifkan aturan otomatis Jumat Pagi.",
+    );
+    toast(
+      enabled
+        ? "Aturan Otomatis Jumat Pagi (00:00–13:30 WIB) DIAKTIFKAN."
+        : "Aturan Otomatis Jumat Pagi dinonaktifkan.",
+    );
+  } catch {
+    toast("Gagal menyimpan aturan otomatis.");
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Simpan Ambang Batas Gelombang Satelit & Pengumuman Tetap */
+export async function ceoSavePolicyAndThresholds(input: {
+  warnThreshold: number;
+  dangerThreshold: number;
+  pinnedNotice: string | null;
+}) {
+  if (!isCeo(state.user)) return;
+  const cleanPinned = input.pinnedNotice?.trim() || null;
+  set({
+    waveWarnThreshold: input.warnThreshold,
+    waveDangerThreshold: input.dangerThreshold,
+    pinnedNotice: cleanPinned,
+  });
+
+  try {
+    await supabase.from("jalalaot_settings").upsert({
+      id: "global",
+      wave_warn_threshold: input.warnThreshold,
+      wave_danger_threshold: input.dangerThreshold,
+      pinned_notice: cleanPinned,
+      updated_at: new Date().toISOString(),
+    });
+    await recordAuthorityAudit(
+      "Kebijakan & Ambang Gelombang",
+      `Waspada >= ${input.warnThreshold}m, Bahaya >= ${input.dangerThreshold}m${cleanPinned ? ` · Buletin: "${cleanPinned}"` : ""}`,
+    );
+    toast("Standar ambang gelombang & buletin resmi berhasil diperbarui!");
+  } catch {
+    toast("Gagal menyimpan kebijakan ke server.");
+  }
+}
+
+/** [FOUNDER / CEO ONLY] Suspend / Aktifkan Kembali Akun Pengguna */
+export async function ceoToggleUserSuspend(
+  targetEmail: string,
+  suspend: boolean,
+): Promise<boolean> {
+  if (!isCeo(state.user)) return false;
+  const cleanTarget = targetEmail.trim().toLowerCase();
+  if (CEO_EMAILS.includes(cleanTarget)) return false;
+
+  try {
+    const { error } = await supabase
+      .from("jalalaot_users")
+      .update({ is_suspended: suspend })
+      .eq("email", cleanTarget);
+
+    if (error) {
+      toast(`Gagal mengubah status akun: ${error.message}`);
+      return false;
+    }
+    await recordAuthorityAudit(
+      suspend ? "Tangguhkan Akun" : "Aktifkan Akun",
+      `${cleanTarget} ${suspend ? "ditangguhkan" : "diaktifkan kembali"} oleh CEO.`,
+    );
+    toast(
+      suspend
+        ? `Akun ${cleanTarget} berhasil ditangguhkan.`
+        : `Akun ${cleanTarget} telah diaktifkan kembali.`,
+    );
+    return true;
+  } catch {
+    toast("Gagal terhubung ke server.");
+    return false;
   }
 }
 
@@ -1450,6 +1858,10 @@ export async function ceoSetUserRole(
       toast(`Gagal memperbarui peran: ${error.message}`);
       return false;
     }
+    await recordAuthorityAudit(
+      "Ubah Peran Akun",
+      `${cleanTarget} ditetapkan sebagai ${newRole}`,
+    );
     toast(`Peran ${cleanTarget} diubah menjadi ${newRole}.`);
     return true;
   } catch {
@@ -1477,6 +1889,10 @@ export async function ceoResetUserPin(targetEmail: string): Promise<boolean> {
       toast(`Gagal reset PIN: ${error.message}`);
       return false;
     }
+    await recordAuthorityAudit(
+      "Reset PIN Admin",
+      `PIN otoritas ${cleanTarget} direset ke 1144 oleh CEO.`,
+    );
     toast(`PIN ${cleanTarget} berhasil direset ke 1144.`);
     return true;
   } catch {
@@ -1485,7 +1901,7 @@ export async function ceoResetUserPin(targetEmail: string): Promise<boolean> {
   }
 }
 
-/** [FOUNDER / CEO ONLY] Normalkan seluruh 6 zona perairan ke status AMAN */
+/** [FOUNDER / CEO ONLY] Normalkan seluruh zona perairan ke status AMAN */
 export async function ceoNormalizeAllZones() {
   if (!isCeo(state.user)) return;
   const allSafe: Record<string, ZoneStatus> = {};
@@ -1501,6 +1917,10 @@ export async function ceoNormalizeAllZones() {
       zone_status: allSafe,
       updated_at: new Date().toISOString(),
     });
+    await recordAuthorityAudit(
+      "Override Global Zona",
+      "CEO menormalkan seluruh 11 zona perairan ke status AMAN.",
+    );
     toast("FOUNDER: Seluruh zona perairan dinormalkan ke AMAN.");
   } catch {
     toast("Gagal menyinkronkan status zona ke server.");
@@ -1520,6 +1940,10 @@ export async function ceoClearBroadcast() {
       broadcast_at: null,
       updated_at: new Date().toISOString(),
     });
+    await recordAuthorityAudit(
+      "Cabut Siaran Darurat",
+      "CEO mencabut siaran darurat aktif.",
+    );
     toast("FOUNDER: Siaran darurat aktif berhasil dicabut.");
   } catch {
     toast("Gagal mencabut siaran darurat di server.");

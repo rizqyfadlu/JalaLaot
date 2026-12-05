@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Anchor,
@@ -10,8 +10,9 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { Shell } from "../shared/jala/Shell";
+import { NoAccess, Shell } from "../shared/jala/Shell";
 import {
+  isAdmin,
   saveAdatMaklumat,
   sendEmergencyBroadcast,
   setAdatDay,
@@ -39,6 +40,7 @@ export default function PanelAdminAdat({
 }: Props) {
   useControls({ adatDay, signedIn });
   const s = useJala();
+  const allowed = isAdmin(s.user);
 
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState("");
@@ -52,6 +54,23 @@ export default function PanelAdminAdat({
     "Hari Pantang Melaut ditetapkan oleh Majelis Panglima Laot Aceh.",
   );
   const [broadcastText, setBroadcastText] = useState("");
+
+  // Begitu sesi habis / logout otomatis, kunci ulang panel & lempar ke beranda
+  useEffect(() => {
+    if (!allowed) {
+      setUnlocked(false);
+      setPin("");
+      onNavigate?.("buyer");
+    }
+  }, [allowed, onNavigate]);
+
+  if (!allowed) {
+    return (
+      <Shell view="admin" onNavigate={onNavigate}>
+        <NoAccess onBack={() => onNavigate?.("buyer")} />
+      </Shell>
+    );
+  }
 
   const verifyPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,7 +181,6 @@ export default function PanelAdminAdat({
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Header Panel */}
             <div className="flex flex-col justify-between gap-4 rounded-2xl bg-ocean-deep p-6 text-white sm:flex-row sm:items-center">
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-teal-soft">
@@ -170,7 +188,7 @@ export default function PanelAdminAdat({
                   {s.user?.name ?? "Majelis Panglima Laot Aceh"}
                 </span>
                 <h1 className="mt-2 text-2xl font-extrabold">
-                  Panel Kendali Keselamatan & Hukom Adat Laot
+                  Panel Kendali Keselamatan &amp; Hukom Adat Laot
                 </h1>
                 <p className="mt-1 text-sm text-white/80">
                   Perubahan status di panel ini langsung tersinkronisasi ke
@@ -185,7 +203,6 @@ export default function PanelAdminAdat({
               </button>
             </div>
 
-            {/* 1. Sakelar Hari Pantang Melaut */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
@@ -237,7 +254,6 @@ export default function PanelAdminAdat({
               </form>
             </div>
 
-            {/* 2. Kontrol Status Peringatan 6 Zona Perairan */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <h2 className="text-base font-extrabold text-ink">
                 2. Override Status Peringatan Dini Per Wilayah Lhok
@@ -303,12 +319,11 @@ export default function PanelAdminAdat({
               </div>
             </div>
 
-            {/* 3. Siaran Peringatan Darurat */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <div className="flex items-center gap-2">
                 <Radio className="h-4 w-4 text-coral" />
                 <h2 className="text-base font-extrabold text-ink">
-                  3. Siaran Peringatan Darurat Radio & Aplikasi Nelayan
+                  3. Siaran Peringatan Darurat Radio &amp; Aplikasi Nelayan
                 </h2>
               </div>
               <form
@@ -330,7 +345,6 @@ export default function PanelAdminAdat({
               </form>
             </div>
 
-            {/* 4. Pengaturan PIN Pribadi Admin */}
             <div className="rounded-2xl border border-line bg-white p-6">
               <div className="flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-ocean" />
